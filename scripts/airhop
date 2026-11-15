@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+
+set -u
+
+if [[ $# -ne 2 || "$1" != "share" ]]; then
+    echo "Usage: airhop share <filepath>"
+    exit 1
+fi
+
+FILE="$2"
+PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+SERVER="$PROJECT_DIR/airhop-server"
+PORT=8080
+
+if [[ ! -f "$FILE" || ! -r "$FILE" ]]; then
+    echo "Error: File does not exist or is not readable."
+    exit 1
+fi
+
+if [[ ! -x "$SERVER" ]]; then
+    echo "Server is not compiled. Compiling now..."
+
+    if ! gcc -Wall -Wextra -std=c11 \
+        -D_POSIX_C_SOURCE=200809L \
+        "$PROJECT_DIR/src/server.c" \
+        -o "$SERVER"; then
+        echo "Error: Compilation failed."
+        exit 1
+    fi
+fi
+
+if ! command -v qrencode >/dev/null 2>&1; then
+    echo "Error: Install qrencode first."
+    exit 1
+fi
+
+LOCAL_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
+
+if [[ -z "$LOCAL_IP" ]]; then
+    echo "Error: Could not determine the local IP address."
+    exit 1
+fi
+
+URL="http://${LOCAL_IP}:${PORT}/file"
+
+"$SERVER" "$FILE" "$PORT" &
+SERVER_PID=$!
+
+cleanup() {
+    echo
+    echo "Stopping Air-Hop..."
+
+    kill -TERM "$SERVER_PID" 2>/dev/null || true
+    wait "$SERVER_PID" 2>/dev/null || true
+}
+
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+sleep 1
+
+if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+    echo "Error: Server failed to start."
+    exit 1
+fi
+
+echo
+echo "================================"
+echo "         AIR-HOP"
+echo "================================"
+echo "File: $FILE"
+echo "URL:  $URL"
+echo
+echo "Scan this QR code using your phone:"
+qrencode -t ANSIUTF8 "$URL"
+echo
+echo "Keep this terminal open during sharing."
+echo "Press Ctrl+C to stop."
+echo
+
+wait "$SERVER_PID"
