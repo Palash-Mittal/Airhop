@@ -1,1 +1,21 @@
 sample.txt
+# Compiled binaries and object files
+airhop-server
+*.o
+*.out
+*.exe
+*.dSYM/
+
+# Temporary transfer artifacts
+*.unverified
+*.tmp
+*.part
+
+# OS and editor metadata
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
